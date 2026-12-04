@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuchiPoly Connect</title>  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#f43f5e" />
+  <script src="https://cdn.jsdelivr.net./npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #111827; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 12px; }
+    .phone-frame { width: 100%; max-width: 400px; min-height: 680px; background: #1f2937; border-radius: 28px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.5); border: 1px solid #374151; display: flex; flex-direction: column; }
+    .header { padding: 16px 18px; background: #111827; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #374151; }
+    .header h1 { font-size: 18px; font-weight: 800; color: #f43f5e; }
+    .nav-btns { display: flex; gap: 8px; }
+    .nav-btn { background: #374151; color: #f9fafb; border: none; font-size: 12px; padding: 6px 10px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .nav-btn.active { background: #f43f5e; color: #fff; }
+    .screen { padding: 18px; flex: 1; display: none; flex-direction: column; overflow-y: auto; }
+    .screen.active { display: flex; }
+    h2 { font-size: 22px; margin-bottom: 6px; }
+    p.sub { font-size: 13px; color: #9ca3af; margin-bottom: 16px; }
+    label { font-size: 12px; color: #d1d5db; margin-bottom: 4px; display: block; font-weight: 600; }
+    input, select, textarea { width: 100%; padding: 11px 12px; margin-bottom: 12px; border-radius: 12px; border: 1px solid #4b5563; background: #111827; color: #fff; font-size: 14px; }
+    textarea { resize: none; height: 70px; }
+    .primary-btn { width: 100%; padding: 13px; border-radius: 12px; border: none; background: #f43f5e; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+    .secondary-btn { width: 100%; padding: 11px; border-radius: 12px; border: 1px solid #4b5563; background: transparent; color: #d1d5db; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .error-msg { color: #fca5a5; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; padding: 10px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; display: none; }
+    .profile-card { background: #111827; border-radius: 20px; overflow: hidden; border: 1px solid #374151; }
+    .profile-img { width: 100%; height: 310px; object-fit: cover; display: block; background: #374151; }
+    .profile-info { padding: 16px; }
+    .name-row { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+    .name-row h3 { font-size: 22px; font-weight: 700; }
+    .name-row span { font-size: 18px; color: #9ca3af; }
+    .dept { font-size: 13px; color: #fb7185; font-weight: 600; margin-bottom: 3px; }
+    .hostel { font-size: 12px; color: #9ca3af; margin-bottom: 10px; }
+    .bio { font-size: 14px; line-height: 1.45; color: #e5e7eb; }
+    .controls { display: flex; justify-content: center; gap: 28px; padding-top: 18px; }
+    .circle-btn { width: 62px; height: 62px; border-radius: 50%; border: none; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .btn-pass { background: #374151; color: #f87171; }
+    .btn-like { background: #f43f5e; color: #fff; box-shadow: 0 8px 20px rgba(244, 63, 94, 0.4); }
+    .match-item { display: flex; align-items: center; gap: 12px; background: #111827; padding: 12px; border-radius: 14px; margin-bottom: 10px; border: 1px solid #374151; cursor: pointer; }
+    .match-avatar { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; background: #374151; }
+    .chat-box { flex: 1; background: #111827; border-radius: 14px; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; border: 1px solid #374151; min-height: 300px; max-height: 380px; }
+    .msg { padding: 9px 13px; border-radius: 14px; font-size: 14px; max-width: 78%; word-wrap: break-word; }
+    .msg.sent { background: #f43f5e; color: #fff; align-self: flex-end; }
+    .msg.received { background: #374151; color: #f9fafb; align-self: flex-start; }
+    .chat-input-row { display: flex; gap: 8px; }
+    .chat-input-row input { margin-bottom: 0; flex: 1; }
+    .send-btn { background: #f43f5e; color: #fff; border: none; padding: 0 16px; border-radius: 12px; font-weight: 700; cursor: pointer; }
+    .icebreaker-pill { background: rgba(244, 63, 94, 0.15); border: 1px dashed #f43f5e; color: #fda4af; font-size: 12px; padding: 8px 10px; border-radius: 10px; margin-bottom: 10px; cursor: pointer; }
+    .empty-state { text-align: center; padding: 50px 16px; color: #9ca3af; }
+    .empty-state h3 { color: #fff; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+
+<div class="phone-frame">
+  <div class="header">
+    <h1>🔥 AuchiPoly Connect</h1>
+    <div class="nav-btns" id="topNav" style="display:none;">
+      <button class="nav-btn active" id="navSwipe" onclick="loadCandidates()">Discover</button>
+      <button class="nav-btn" id="navMatches" onclick="loadMatches()">Matches</button>
+      <button class="nav-btn" onclick="logout()">Exit</button>
+    </div>
+  </div>
+
+  <div class="screen active" id="authScreen">
+    <h2>Campus Connect 🎓</h2>
+    <p class="sub">Meet verified students around Auchi Polytechnic (18+ only).</p>
+    <div class="error-msg" id="authError"></div>
+    <label>Email Address</label>
+    <input type="email" id="authEmail" placeholder="student@gmail.com" />
+    <label>Password (min 6 characters)</label>
+    <input type="password" id="authPassword" placeholder="••••••••" />
+    <button class="primary-btn" onclick="handleAuth(false)">Log In</button>
+    <button class="secondary-btn" onclick="handleAuth(true)">Create New Student Account</button>
+  </div>
+
+  <div class="screen" id="profileScreen">
+    <h2>Your Student Card ✨</h2>
+    <p class="sub">Set up how other Auchi Poly students see you.</p>
+    <div class="error-msg" id="profError"></div>
+    <label>First Name or Nickname</label>
+    <input type="text" id="profName" placeholder="e.g. Zaynab" />
+    <label>Age (Must be 18+)</label>
+    <input type="number" id="profAge" min="18" max="45" placeholder="20" />
+    <label>I am a...</label>
+    <select id="profGender">
+      <option value="Female">Female</option>
+      <option value="Male">Male</option>
+    </select>
+    <label>Interested in...</label>
+    <select id="profInterest">
+      <option value="Male">Male</option>
+      <option value="Female">Female</option>
+      <option value="Everyone">Everyone</option>
+    </select>
+    <label>Department</label>
+    <input type="text" id="profDept" placeholder="e.g. Mass Comm, Computer Science" />
+    <label>Level</label>
+    <select id="profLevel">
+      <option value="ND 1">ND 1</option>
+      <option value="ND 2">ND 2</option>
+      <option value="HND 1">HND 1</option>
+      <option value="HND 2">HND 2</option>
+    </select>
+    <label>Hostel / Campus Area</label>
+    <select id="profHostel">
+      <option value="Sabongida Area">Sabongida Area</option>
+      <option value="Iyekhei">Iyekhei</option>
+      <option value="South Ibie">South Ibie</option>
+      <option value="Campus 1 Hostel">Campus 1 Hostel</option>
+      <option value="Campus 2 Hostel">Campus 2 Hostel</option>
+      <option value="Auchi Town">Auchi Town</option>
+    </select>
+    <label>Profile Photo</label>
+    <input type="file" id="profPhoto" accept="image/*" />
+    <label>Short Bio</label>
+    <textarea id="profBio" placeholder="Study partner, shawarma runs, or chill vibes..."></textarea>
+    <button class="primary-btn" onclick="saveProfile()">Save & Start Swiping</button>
+  </div>
+
+  <div class="screen" id="swipeScreen">
+    <div id="cardContainer"></div>
+    <div class="controls" id="swipeControls" style="display:none;">
+      <button class="circle-btn btn-pass" onclick="submitSwipe(false)">✕</button>
+      <button class="circle-btn btn-like" onclick="submitSwipe(true)">♥</button>
+    </div>
+  </div>
+
+  <div class="screen" id="matchesScreen">
+    <h2>Your Matches 💬</h2>
+    <p class="sub">Tap a student to start chatting.</p>
+    <div id="matchesList"></div>
+  </div>
+
+  <div class="screen" id="chatScreen">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 id="chatPartnerName" style="margin:0;">Chat</h2>
+      <button class="nav-btn" onclick="loadMatches()">← Back</button>
+    </div>
+    <div class="icebreaker-pill" id="chatIcebreaker" onclick="useIcebreaker()">💡 Tap to paste an AI campus icebreaker!</div>
+    <div class="chat-box" id="chatBox"></div>
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" placeholder="Type a message..." />
+      <button class="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
