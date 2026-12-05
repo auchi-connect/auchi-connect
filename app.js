@@ -1,5 +1,7 @@
 const SUPABASE_URL = "https://cmvmrabjfnkcskvxthay.supabase.co";
 const SUPABASE_KEY = "sb_publishable_o63L_fwHm_62iV7Ea2MvjA_kkzoDL1J";
+const GEMINI_API_KEY = "AQ.Ab8RN6Io-jT0m-Dhw-QWQXGHUKtiVHXur7Y31luX0azXaef7xQ";
+
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' width='400' height='400'><rect width='400' height='400' fill='%23374151'/><text x='50%' y='52%' font-size='80' fill='%239ca3af' text-anchor='middle' dominant-baseline='middle'>🎓</text></svg>";
@@ -10,6 +12,21 @@ let candidateList = [];
 let currentCandidateIndex = 0;
 let activeChatPartner = null;
 let chatInterval = null;
+
+async function askGemini(promptText) {
+  try {
+    const endpoint = "https://generativelanguage.googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+    });
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim(0) || null;
+  } catch (e) {
+    return null;
+  }
+}
 
 function showScreen(screenId) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
@@ -88,6 +105,13 @@ async function saveProfile() {
 
   if (!full_name || !department || isNaN(age) || age < 18) {
     return showError("profError", "Please enter your name, department, and confirm you are 18+.");
+  }
+
+  if (bio) {
+    const check = await askGemini(`Reply ONLY with SAFE or UNSAFE. Is this dating profile bio safe and free of hate speech, scams, or explicit sexual content? Bio: "${bio}"`);
+    if (check && check.toUpperCase().includes("UNSAFE")) {
+      return showError("profError", "Please keep your bio respectful and appropriate for campus.");
+    }
   }
 
   const photo_url = await resizeImageToBase64(photoFile);
@@ -201,53 +225,26 @@ async function loadMatches() {
   });
 }
 
-function openChat(partner) {
+async function openChat(partner) {
   activeChatPartner = partner;
   showScreen("chatScreen");
   document.getElementById("chatPartnerName").innerText = partner.full_name;
-  const starter = `Hey ${partner.full_name}! How are ${partner.department} lectures going around ${partner.hostel_area}?`;
-  document.getElementById("chatIcebreaker").innerText = `💡 Tap to use AI opener: "${starter}"`;
-  document.getElementById("chatIcebreaker").dataset.msg = starter;
+  const pill = document.getElementById("chatIcebreaker");
+  pill.innerText = "✨ AI is writing a custom campus opener...";
+
+  const prompt = `Write ONE short, friendly, flirty-but-respectful first message (under 20 words, no quotes) for a dating app at Auchi Polytechnic Nigeria. Sender: ${myProfile.full_name} (${myProfile.level} ${myProfile.department}, lives in ${myProfile.hostel_area}). Receiver: ${partner.full_name} (${partner.level} ${partner.department}, lives in ${partner.hostel_area}, bio: "${partner.bio || ""}").`;
+  const aiLine = await askGemini(prompt);
+  const finalStarter = aiLine || `Hey ${partner.full_name}! How are ${partner.department} lectures going around ${partner.hostel_area}?`;
+
+  pill.innerText = `✨ AI Opener (tap to use): "${finalStarter}"`;
+  pill.dataset.msg = finalStarter;
   fetchMessages();
   chatInterval = setInterval(fetchMessages, 3000);
 }
 
 function useIcebreaker() {
-  document.getElementById("chatInput").value = document.getElementById("chatIcebreaker").dataset.msg;
+  document.getElementById("chatInput").value = document.getElementById("chatIcebreaker").dataset.msg || "";
 }
 
 async function fetchMessages() {
   if (!activeChatPartner) return;
-  const { data: msgs } = await db.from("messages")
-    .select("*")
-    .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${activeChatPartner.id}),and(sender_id.eq.${activeChatPartner.id},receiver_id.eq.${currentUser.id})`)
-    .order("created_at", { ascending: true });
-
-  const box = document.getElementById("chatBox");
-  box.innerHTML = (msgs || []).map(m =>
-    `<div class="msg ${m.sender_id === currentUser.id ? "sent" : "received"}">${m.content}</div>`
-  ).join("");
-  box.scrollTop = box.scrollHeight;
-}
-
-async function sendMessage() {
-  const input = document.getElementById("chatInput");
-  const content = input.value.trim();
-  if (!content || !activeChatPartner) return;
-  input.value = "";
-  await db.from("messages").insert([{ sender_id: currentUser.id, receiver_id: activeChatPartner.id, content }]);
-  fetchMessages();
-}
-
-async function logout() {
-  await db.auth.signOut();
-  location.reload();
-}
-
-(async () => {
-  const { data } = await db.auth.getSession();
-  if (data.session) {
-    currentUser = data.session.user;
-    checkProfile();
-  }
-})();
